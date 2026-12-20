@@ -1,0 +1,26 @@
+[package]
+name = "ferry-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ferry"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+arboard = "3.7"
+chrono = "0.4"
+directories = "6.0"
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "system_fonts"] }
+ferry-core = { path = "../ferry-core" }
+ferry-transport = { path = "../ferry-transport" }
+open = "5.4"
+qrcode = "0.15"
+rfd = "0.18"
+tokio = { version = "1.54", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tray-icon = "0.28"
+winrt-toast-reborn = "0.3"

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Ferry</string>
+    <string name="share_label">Send via Ferry</string>
+</resources>

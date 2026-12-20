@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Ferry</title>
+<style>
+  :root {
+    --bg: #0b141a;
+    --panel: #111b21;
+    --bubble-in: #202c33;
+    --bubble-out: #005c4b;
+    --text: #e9edef;
+    --muted: #8696a0;
+    --accent: #00a884;
+    --border: #222e35;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  .badge {
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #182229;
+    color: var(--accent);
+  }
+  #feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    word-break: break-word;
+    line-height: 1.4;
+    font-size: 14px;
+  }
+  .msg.from-pc { align-self: flex-start; background: var(--bubble-in); border-top-left-radius: 2px; }
+  .msg.from-phone { align-self: flex-end; background: var(--bubble-out); border-top-right-radius: 2px; }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+  a { color: #53bdeb; text-decoration: none; }
+  .file-box { display: flex; flex-direction: column; gap: 6px; }
+  .btn-sm {
+    display: inline-block;
+    background: rgba(255,255,255,0.12);
+    color: var(--text);
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  #upload-status {
+    display: none;
+    background: #182229;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--accent);
+    border-top: 1px solid var(--border);
+  }
+  footer {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 8px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input[type="text"] {
+    flex: 1;
+    background: #2a3942;
+    color: var(--text);
+    border: none;
+    border-radius: 20px;
+    padding: 10px 14px;
+    font-size: 15px;
+    outline: none;
+  }
+  .btn {
+    background: var(--accent);
+    color: #0b141a;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .btn-icon {
+    background: #2a3942;
+    color: var(--text);
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ferry</h1>
+  <span id="status" class="badge">Connecting...</span>
+</header>
+<div id="feed"></div>
+<div id="upload-status"></div>
+<footer>
+  <input id="file-input" type="file" multiple style="display:none" />
+  <button class="btn-icon" onclick="document.getElementById('file-input').click()" title="Send files">+</button>
+  <input id="text-input" type="text" placeholder="Message, link, or note..." />
+  <button class="btn" onclick="sendText()">Send</button>
+</footer>
+<script>
+  const params = new URLSearchParams(location.search);
+  const token = params.get('token') || sessionStorage.getItem('ferry_token') || '';
+  if (token) sessionStorage.setItem('ferry_token', token);
+
+  const feedEl = document.getElementById('feed');
+  const statusEl = document.getElementById('status');
+  const uploadStatusEl = document.getElementById('upload-status');
+  const textInput = document.getElementById('text-input');
+  const fileInput = document.getElementById('file-input');
+
+  function fmtBytes(n) {
+    if (!n) return '0 B';
+    const u = ['B','KB','MB','GB'];
+    let i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return v.toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+  }
+
+  function renderItem(item) {
+    // From PC perspective: incoming = came from phone, outgoing = sent from PC
+    const fromPhone = item.direction === 'incoming';
+    const div = document.createElement('div');
+    div.className = 'msg ' + (fromPhone ? 'from-phone' : 'from-pc');
+
+    if (item.kind === 'link' && item.url) {
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.target = '_blank';
+      a.textContent = item.url;
+      div.appendChild(a);
+    } else if (item.text) {
+      const p = document.createElement('div');
+      p.textContent = item.text;
+      div.appendChild(p);
+    }
+
+    if (item.file_name) {
+      const box = document.createElement('div');
+      box.className = 'file-box';
+      const title = document.createElement('div');
+      title.textContent = item.file_name + ' (' + fmtBytes(item.file_size || 0) + ')';
+      box.appendChild(title);
+      if (item.status === 'completed') {
+        const dl = document.createElement('a');
+        dl.className = 'btn-sm';
+        dl.href = '/api/files/' + encodeURIComponent(item.id) + '?token=' + encodeURIComponent(token);
+        dl.textContent = 'Download';
+        box.appendChild(dl);
+      }
+      div.appendChild(box);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const t = new Date(item.created_at_ms).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    meta.textContent = (fromPhone ? 'Phone' : item.peer_name) + ' • ' + t + ' • ' + item.transport;
+    if (item.text) {
+      const cp = document.createElement('button');
+      cp.className = 'btn-sm';
+      cp.textContent = 'Copy';
+      cp.onclick = () => navigator.clipboard && navigator.clipboard.writeText(item.text);
+      meta.appendChild(cp);
+    }
+    div.appendChild(meta);
+    return div;
+  }
+
+  async function loadFeed() {
+    const r = await fetch('/api/feed?token=' + encodeURIComponent(token));
+    if (!r.ok) { statusEl.textContent = 'Invalid token'; return; }
+    const items = await r.json();
+    feedEl.innerHTML = '';
+    items.forEach(i => feedEl.appendChild(renderItem(i)));
+    feedEl.scrollTop = feedEl.scrollHeight;
+  }
+
+  async function sendText() {
+    const text = textInput.value.trim();
+    if (!text) return;
+    textInput.value = '';
+    await fetch('/api/text?token=' + encodeURIComponent(token), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text })
+    });
+    loadFeed();
+  }
+
+  textInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+    uploadFiles(files);
+    fileInput.value = '';
+  });
+
+  function uploadFiles(files) {
+    const form = new FormData();
+    files.forEach(f => form.append('file', f, f.name));
+    const xhr = new XMLHttpRequest();
+    const started = performance.now();
+    uploadStatusEl.style.display = 'block';
+
+    xhr.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      const sec = Math.max(0.1, (performance.now() - started) / 1000);
+      const mbps = (e.loaded / (1024 * 1024) / sec).toFixed(1);
+      uploadStatusEl.textContent = `Sending ${files.length} file(s): ${pct}% (${mbps} MB/s)`;
+    };
+    xhr.onload = () => {
+      uploadStatusEl.style.display = 'none';
+      loadFeed();
+    };
+    xhr.onerror = () => {
+      uploadStatusEl.textContent = 'Upload failed';
+    };
+    xhr.open('POST', '/api/upload?token=' + encodeURIComponent(token));
+    xhr.send(form);
+  }
+
+  function connectWs() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+    ws.onopen = () => { statusEl.textContent = 'Connected'; };
+    ws.onmessage = () => loadFeed();
+    ws.onclose = () => {
+      statusEl.textContent = 'Reconnecting...';
+      setTimeout(connectWs, 1500);
+    };
+  }
+
+  loadFeed();
+  connectWs();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Ferry" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/ferry_accent</item>
+        <item name="colorOnPrimary">@color/ferry_bg</item>
+        <item name="android:windowBackground">@color/ferry_bg</item>
+        <item name="android:statusBarColor">@color/ferry_panel</item>
+        <item name="android:navigationBarColor">@color/ferry_panel</item>
+    </style>
+</resources>

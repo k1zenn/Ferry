@@ -1,0 +1,9 @@
+<resources>
+    <color name="ferry_bg">#0B141A</color>
+    <color name="ferry_panel">#111B21</color>
+    <color name="ferry_bubble_in">#202C33</color>
+    <color name="ferry_bubble_out">#005C4B</color>
+    <color name="ferry_accent">#00A884</color>
+    <color name="ferry_text">#E9EDEF</color>
+    <color name="ferry_muted">#8696A0</color>
+</resources>
